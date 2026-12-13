@@ -22,20 +22,29 @@ Con acceso a Earth Engine y un proyecto habilitado, abrir el **Code Editor**. Co
 
 Los scripts son independientes. Las fechas extremas de 3 están escritas en 2 y 4. Si se cambia el periodo o el umbral, hay que revisar esas fechas y regenerar las parejas de validación. Las colecciones públicas pueden actualizarse; los CSV conservan la serie empleada en las diapositivas.
 
-## Correspondencia con las ocho diapositivas
+## Datos y geometrías incluidos
+
+El rectángulo de estudio está en la variable `aoi` de los seis scripts. El mapa regional usa además `contexto` en el script 1. El perímetro histórico se obtiene de la banda pública `max_extent` de JRC; no se necesita un polígono privado. Las fechas finales de `filterDate` son **exclusivas**: por ejemplo, el 15 de septiembre como límite incluye hasta el día 14.
+
+Los [61 puntos](datos/puntos_validacion.csv) están también en `PUNTOS` del script 5. La [serie de superficies](datos/serie_agua_vinuela.csv) y los [volúmenes con su fuente](datos/volumen_oficial.csv) permiten reconstruir las parejas de la parte A sin una cuenta del grupo. Para comprobar la selección, buscar en la serie la fecha más próxima a cada registro de volumen y excluir las distancias superiores a diez días. El script 5 usa las parejas seleccionadas; [verificar.py](graficos/verificar.py) comprueba el cruce.
+
+## Correspondencia entre las nueve diapositivas, las figuras y las cifras
 
 Las imágenes y los dos gráficos de la presentación son **capturas del Code Editor de Google Earth Engine**, guardadas en [`figuras/capturas_gee/`](figuras/capturas_gee/). Se conserva la atribución visible de los mapas. Las capas Sentinel-2 muestran las fechas indicadas; lo que queda fuera de su recorte es el mapa base contextual de Google, sin valor para el cálculo. Las otras figuras de `figuras/` son material complementario reproducible, no las imágenes incrustadas en la presentación.
 
 | Pág. | Material presentado | Cómo comprobarlo |
 | --- | --- | --- |
 | 1 | [Verano de 2018](figuras/capturas_gee/verano_2018.png) y [verano de 2023](figuras/capturas_gee/verano_2023.png) | 1, capas 3a/3b: medianas RGB del 15 de agosto al 14 de septiembre, 12 escenas por ventana. Las dos vistas tienen el mismo encuadre y escala. |
-| 2 | [Localización del AOI](figuras/capturas_gee/localizacion.png) y tabla de las medias de 2018 y 2023 | 1, capas 0 y 4, contexto de junio a septiembre de 2023. 3, apartado 4: media de **todo el año observado**, 32 fechas en 2018 y 42 en 2023; cambio = 100 × (media 2023 / media 2018 − 1). Apartado 8: control con meses comunes. |
+| 2 | [Localización del AOI](figuras/capturas_gee/localizacion.png) y tabla de las medias de 2018 y 2023 | 1, capas 0 y 4, contexto de junio a septiembre de 2023. 3, apartado 4: 304,7 ha en 2018 (32 fechas) y 131,9 ha en 2023 (42 fechas); 100 × (media 2023 / media 2018 − 1) = −56,7 %. Apartado 8: −56,0 % al dar el mismo peso a cada mes común, redondeando directamente a una décima. |
 | 3 | Criterios de selección, MNDWI y tabla de sensibilidad a Otsu | 1 y 3, consola de recuentos. 2, líneas ALTO/BAJO. [Frecuencias originales de los histogramas](datos/histogramas_mndwi.json) como dato complementario. |
 | 4 | [Retroceso entre veranos](figuras/capturas_gee/retroceso_2018_2023.png) | 6, capa 5 y consola: 180,2 ha menos entre los compuestos de 2018 y 2023. [Balance de áreas](datos/retroceso_2018_2023.json). |
-| 5 | [Serie de 381 fechas](figuras/capturas_gee/serie_381.png), mínimo, máximo y recuperación | 1 y 3, recuentos; 3, apartados 4–5 · [serie CSV](datos/serie_agua_vinuela.csv). El mínimo es el 22,1 % del máximo. En 2026 hay 45 fechas hasta noviembre; media 491,2 ha. |
+| 5 | [Serie de 381 fechas](figuras/capturas_gee/serie_381.png), mínimo, máximo y recuperación | 1, apartado 2: 1 412 escenas. 3, apartados 2–3: 1 134 escenas, 597 días, 389 válidos antes de retirar 8 atípicos. Gráfico y extremos: 3, apartados 4–5 · [serie CSV](datos/serie_agua_vinuela.csv). El mínimo es el 22,1 % del máximo. En 2026 hay 45 fechas hasta noviembre; media 491,2 ha. |
 | 6 | [Mínimo de 2024](figuras/capturas_gee/minimo_2024-01-08.png), [máximo de 2026](figuras/capturas_gee/maximo_2026-06-06.png) y [mapa de cambio](figuras/capturas_gee/cambio_2024_2026.png) | 3, capas RGB 5b y 5a. 4, capa 1b y consola: diferencia neta de +412,6 ha; ganancia espacial 412,60 ha y pérdida 0,03 ha en píxeles comunes. |
 | 7 | [Puntos de referencia](figuras/capturas_gee/puntos_2024-01-08.png) y matriz de confusión | 5, parte B · [coordenadas y clases](datos/puntos_validacion.csv). Filas de referencia, columnas del mapa: no agua [30, 1], agua [0, 30]. [Control 61 antes de clasificar](figuras/capturas_gee/referencia_punto_61.png). |
-| 8 | [Superficie y volumen](figuras/capturas_gee/volumen_18_pares.png), correlación y conclusión | 5, parte A · [volúmenes, fuentes y parejas](datos/volumen_oficial.csv). 18 pares, r = 0,989 y R² lineal = 0,979. |
+| 8 | [Superficie y volumen](figuras/capturas_gee/volumen_18_pares.png), correlación y conclusión | 5, parte A · [volúmenes, fuentes y parejas](datos/volumen_oficial.csv). 18 de 19 pares dentro de ±10 días; el 05/02/2026 queda a 11 días. Con los 18 admitidos, r = 0,989 y R² lineal = 0,979. |
+| 9 | Conclusiones y preguntas | Se repite el [mapa de la página 4](figuras/capturas_gee/retroceso_2018_2023.png) del script 6, capa 5. El −56,7 % procede del resumen anual del script 3, apartado 4 (pág. 2); la pérdida de 180,2 ha, del balance de verano del script 6 (pág. 4). |
+
+Las referencias bibliográficas y las fuentes de los datos se recogen en [Fuentes](#fuentes).
 
 ## Veranos comparables y control de la estacionalidad
 
@@ -82,7 +91,7 @@ La prueba del umbral se hizo a 10 m sin las máscaras de nubes y JRC de la serie
 Desde la raíz, con Python 3.10 o posterior. El primer comando solo usa la biblioteca estándar. Coteja la serie, el control por meses, los emparejamientos, los datos incluidos en el script 5, ambas matrices y las identidades del balance del script 6; no sustituye al cálculo ráster en Earth Engine.
 
 ```bash
-python graficos/verificar.py
+python -X utf8 graficos/verificar.py
 python -m pip install matplotlib Pillow
 python graficos/graficos.py
 python graficos/mapas_thumbnails.py
@@ -91,7 +100,7 @@ python graficos/mapas_thumbnails.py
 Los dos últimos programas producen cuatro gráficos y cinco mapas complementarios en `figuras/` a partir de los datos y las [siete miniaturas archivadas](datos/miniaturas/), sin enlaces temporales ni directorios externos. El mapa de validación se copia de la captura original del script 5, sin redibujar los puntos. El encuadre del embalse es más estrecho que el AOI de cálculo. Para cotejar **todas** las fechas y áreas con una nueva exportación de 3 sin sobrescribir el original, conservar los encabezados `fecha,ha_agua` y ejecutar:
 
 ```bash
-python graficos/verificar.py --exportacion ruta/al/archivo.csv
+python -X utf8 graficos/verificar.py --exportacion ruta/al/archivo.csv
 ```
 
 ## Fuentes
@@ -101,5 +110,13 @@ python graficos/verificar.py --exportacion ruta/al/archivo.csv
 - Pekel, J.-F. et al. (2016). *High-resolution mapping of global surface water and its long-term changes*. Nature 540, 418–422. `JRC/GSW1_4/GlobalSurfaceWater`.
 - Xu, H. (2006). *Modification of normalised difference water index (NDWI) to enhance open water features in remotely sensed imagery*. International Journal of Remote Sensing 27(14), 3025–3033.
 - Otsu, N. (1979). *A threshold selection method from gray-level histograms*. IEEE Trans. SMC 9(1), 62–66.
-- Volúmenes publicados: embalses.net (La Viñuela, ficha 883; datos del MITECO), AxarquíaPlus (25/10/2021, 29/01/2022, 07/08/2022, 01/02/2025, 14/03/2026), Euro Weekly News (23/12/2019, 02/01/2024), El Español (27/02/2026, 24/04/2026), snowy.es. 
 - Scripts base del curso: [repositorio APAIT_2026](https://github.com/upm-classes/APAIT_2026) (`sesion_2b.js`, `sesion_2c.js`, `sesion_3_1.js`, `sesion_3_3.js`, `sesion_3_4.js`).
+
+### Volúmenes publicados
+
+El [CSV de volúmenes](datos/volumen_oficial.csv) identifica el medio y la fecha de cada registro. Algunas noticias indican también el nivel de la semana o del año anterior. En esos casos, la fecha de comparación es aproximada y no tiene por qué coincidir con una lectura diaria de la presa. Las fichas semanales cambian con el tiempo; conservamos los valores utilizados en el CSV.
+
+- **Euro Weekly News:** [23/12/2019](https://euroweeklynews.com/2019/12/23/axarquia-news-low-level-in-la-vinuela-reservoir/) y [02/01/2024](https://euroweeklynews.com/2024/01/02/la-vinuela-reservoir-in-axarquia-reaches-record-low/).
+- **AxarquíaPlus:** 25/10/2021, [29/01/2022](https://www.axarquiaplus.es/el-embalse-de-la-vinuela-esta-ya-al-15-de-su-capacidad-con-apenas-26-hectometros-cubicos-de-agua-acumulados/), [07/08/2022](https://www.axarquiaplus.es/el-pantano-de-la-vinuela-se-encuentra-ya-al-12-de-capacidad/), 01/02/2025 y [14/03/2026](https://www.axarquiaplus.es/la-axarquia-supera-la-sequia-con-el-sistema-vinuela-en-situacion-de-normalidad/). El último artículo dice «casi 147» hm³; usamos 147 hm³ como aproximación.
+- **El Español:** [27/02/2026](https://www.elespanol.com/malaga/20260227/embalse-vinuela-malaga-resucita-supera-capacidad-considerado-muerto/1003744145767_0.amp.html) y [24/04/2026](https://www.elespanol.com/malaga/20260424/embalses-secos-rozar-lleno-junta-entierra-sequia-malaga-pantanos/1003744218764_0.html).
+- **Fichas semanales:** [Embalses.net, La Viñuela (883)](https://www.embalses.net/pantano-883-la-vinuela.html) y [Snowy, Viñuela, La](https://snowy.es/embalses/andalucia/vinuela-la).
