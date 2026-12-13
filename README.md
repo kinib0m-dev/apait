@@ -20,9 +20,9 @@ Pregunta: ¿cómo evolucionó la superficie de agua de La Viñuela entre 2018 y 
 2. Crear un script nuevo por archivo, pegar el contenido completo y pulsad **Run**, **en este orden**:
 
 | Orden | Script | Qué hace |
-| --- | --- | --- | --- |
+| --- | --- | --- |
 | 1 | `scripts/1_datos.js` | AOI, extensión máxima JRC, nº de escenas y teselas, composites de agosto 2018 y 2023 |
-| 2 | `scripts/2_otsu.js` | Histogramas de MNDWI en una fecha alta y otra baja, umbral de Otsu frente al de la bibliografía (0) | 
+| 2 | `scripts/2_otsu.js` | Histogramas de MNDWI en una fecha alta y otra baja, umbral de Otsu frente al de la bibliografía (0) |
 | 3 | `scripts/3_serie_agua.js` | Serie 2018–2026 de superficie de agua, filtro de nubes y de valores atípicos, resumen anual, máximo y mínimo, frecuencia de agua, exportación CSV |
 | 4 | `scripts/4_mapa_final.js` | Agua en el mínimo y zona al descubierto, superficies, mapa final con leyenda |
 | 5 | `scripts/5_validacion.js` | (A) superficie S2 frente a volumen oficial; (B) matriz de confusión con 60 puntos fotointerpretados |
