@@ -1,153 +1,105 @@
-"""Gráficos de la presentación a partir de los datos exportados por los scripts de GEE.
-
-Uso: python graficos.py
-"""
-import csv
+"""Gráficos reproducibles de la serie, medias, contraste de volumen e histogramas."""
 import json
-import math
 from datetime import date
-from pathlib import Path
+from statistics import mean, linear_regression
 
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.dates as mdates
 import matplotlib.pyplot as plt
+from matplotlib.ticker import FuncFormatter
 
-RAIZ = Path(__file__).resolve().parent.parent
-DATOS = RAIZ / "datos"
-FIGURAS = RAIZ / "figuras"
+from verificar import DATOS, RAIZ, ajuste, cruce, serie_final
 
-AZUL = "#257de0"
-NARANJA = "#f47230"
-TEXTO = "#191919"
-GRIS = "#666666"
-
+FIG = RAIZ / "figuras"
+FIG.mkdir(exist_ok=True)
+AZUL, NARANJA, TEXTO, GRIS = "#087e92", "#c85826", "#153449", "#4b6471"
 plt.rcParams.update({
-    "font.family": "DejaVu Sans",
-    "font.size": 11,
-    "axes.edgecolor": "#bbbbbb",
-    "axes.labelcolor": TEXTO,
-    "axes.spines.top": False,
-    "axes.spines.right": False,
-    "xtick.color": GRIS,
-    "ytick.color": GRIS,
+    "font.family": "DejaVu Sans", "font.size": 10, "text.color": TEXTO,
+    "axes.labelcolor": TEXTO, "axes.edgecolor": "#cbd8db", "axes.axisbelow": True,
+    "xtick.color": GRIS, "ytick.color": GRIS, "grid.color": "#e4ecee",
+    "axes.spines.top": False, "axes.spines.right": False, "axes.spines.left": False,
+    "axes.titleweight": "bold", "axes.titlepad": 12,
 })
 
 
-def leer_csv(nombre):
-    with open(DATOS / nombre, encoding="utf-8") as f:
-        return list(csv.DictReader(f))
+def decimal(valor, n=1):
+    return f"{valor:.{n}f}".replace(".", ",")
 
 
-def preparar(ax, titulo):
-    ax.set_title(titulo, loc="left", fontsize=11.5, color=TEXTO)
-    ax.grid(axis="y", color="#eeeeee")
-    ax.set_axisbelow(True)
-
-
-def guardar(fig, nombre, pie):
-    fig.text(0.01, 0.01, pie, fontsize=8, color=GRIS)
-    fig.tight_layout(rect=(0, 0.04, 1, 1))
-    fig.savefig(FIGURAS / nombre)
+def guardar(fig, nombre, nota):
+    fig.text(0.02, 0.02, nota, fontsize=8, color=GRIS)
+    fig.tight_layout(rect=(0.005, 0.045, 0.995, 1))
+    fig.savefig(FIG / nombre, dpi=200)
     plt.close(fig)
 
 
-def pearson(x, y):
-    mx, my = sum(x) / len(x), sum(y) / len(y)
-    cov = sum((a - mx) * (b - my) for a, b in zip(x, y))
-    return cov / math.sqrt(sum((a - mx) ** 2 for a in x) * sum((b - my) ** 2 for b in y))
-
-
-def recta(x, y):
-    """Pendiente y ordenada de la recta de mínimos cuadrados."""
-    mx, my = sum(x) / len(x), sum(y) / len(y)
-    pendiente = sum((a - mx) * (b - my) for a, b in zip(x, y)) / sum((a - mx) ** 2 for a in x)
-    return pendiente, my - pendiente * mx
-
-
-# Serie temporal (3_serie_agua.js)
-serie = leer_csv("serie_agua_vinuela.csv")
-fechas = [date.fromisoformat(r["fecha"]) for r in serie]
-ha = [float(r["ha_agua"]) for r in serie]
-i_max = ha.index(max(ha))
-i_min = ha.index(min(ha))
-
-fig, ax = plt.subplots(figsize=(11, 4.6), dpi=200)
-ax.plot(fechas, ha, color=AZUL, lw=1.6)
-ax.scatter(fechas, ha, s=8, color=AZUL, zorder=3)
-ax.axhline(545.4, color=GRIS, lw=1, ls="--")
-ax.text(fechas[0], 552, "Embalse lleno (extensión máxima JRC): 545 ha", color=GRIS, fontsize=9)
-for i, etiqueta, desplazamiento in [(i_max, "Máximo", -70), (i_min, "Mínimo", 60)]:
-    texto = f"{etiqueta} {fechas[i]:%d/%m/%Y}\n{ha[i]:.0f} ha"
-    ax.scatter([fechas[i]], [ha[i]], s=60, color=AZUL, edgecolor="white", lw=2, zorder=4)
-    ax.annotate(texto, (fechas[i], ha[i]), xytext=(0, desplazamiento), textcoords="offset points",
-                ha="center", fontsize=9.5, color=TEXTO,
-                arrowprops=dict(arrowstyle="-", color=GRIS, lw=0.8))
-ax.set_ylim(0, 600)
-ax.set_ylabel("Superficie de agua (ha)")
+serie = serie_final()
+x, y = list(serie), list(serie.values())
+pico, valle = max(x, key=serie.get), min(x, key=serie.get)
+fig, ax = plt.subplots(figsize=(11, 4.7))
+ax.fill_between(x, y, color=AZUL, alpha=0.075)
+ax.plot(x, y, color=AZUL, lw=1.5, marker=".", ms=3)
+for dia, titulo, dx, dy, color in [(pico, "Máximo", -88, -3, AZUL),
+                                    (valle, "Mínimo", -20, 67, NARANJA)]:
+    ax.scatter(dia, serie[dia], s=64, color=color, ec="white", lw=1.5, zorder=4)
+    ax.annotate(f"{titulo}  {decimal(serie[dia])} ha\n{dia:%d/%m/%Y}", (dia, serie[dia]),
+                xytext=(dx, dy), textcoords="offset points", ha="center",
+                color=TEXTO, arrowprops=dict(arrowstyle="-", color=color, lw=1))
+ax.set(xlim=(date(2018, 1, 1), date(2026, 12, 31)), ylim=(0, 605),
+       ylabel="Superficie de agua (ha)")
 ax.xaxis.set_major_locator(mdates.YearLocator())
 ax.xaxis.set_major_formatter(mdates.DateFormatter("%Y"))
-preparar(ax, f"Superficie de agua · Sentinel-2 L2A · 2018-2026 ({len(ha)} fechas)")
-guardar(fig, "serie_agua.png", "Fuente: Copernicus Sentinel-2 L2A, Cloud Score+ y JRC GSW vía GEE · scripts/3_serie_agua.js")
+ax.grid(axis="y")
+ax.set_title(f"La Viñuela   /   Superficie detectada en {len(x)} fechas", loc="left")
+guardar(fig, "serie_agua.png",
+        "Sentinel-2 L2A · MNDWI > 0 · Enero de 2018 a noviembre de 2026 · scripts/3_serie_agua.js")
 
-# Media anual (3_serie_agua.js)
-anios = sorted({f.year for f in fechas})
-medias = []
-for anio in anios:
-    valores = [v for f, v in zip(fechas, ha) if f.year == anio]
-    medias.append(sum(valores) / len(valores))
+anios = sorted({d.year for d in x})
+medias = [mean(v for d, v in serie.items() if d.year == a) for a in anios]
+fig, ax = plt.subplots(figsize=(8, 4.4))
+barras = ax.bar([str(a) for a in anios], medias, width=0.65,
+                color=[NARANJA if a == 2023 else AZUL for a in anios])
+ax.bar_label(barras, labels=list(map(decimal, medias)), padding=5, fontsize=9)
+ax.set(ylabel="Superficie media (ha)", ylim=(0, 550))
+ax.grid(axis="y")
+ax.set_title("Media de las observaciones válidas de cada año", loc="left")
+guardar(fig, "resumen_anual.png",
+        "Cada fecha pesa lo mismo. En 2026 se incluye hasta el 30/11. · scripts/3_serie_agua.js")
 
-fig, ax = plt.subplots(figsize=(7.5, 4.2), dpi=200)
-barras = ax.bar([str(a) for a in anios], medias, color=AZUL, width=0.62)
-for barra, media in zip(barras, medias):
-    ax.text(barra.get_x() + barra.get_width() / 2, media + 8, f"{media:.0f}", ha="center", fontsize=9)
-ax.set_ylim(0, 560)
-ax.set_ylabel("Superficie media (ha)")
-preparar(ax, "Superficie media anual · Sentinel-2 L2A · 2018-2026")
-guardar(fig, "resumen_anual.png", "2026 hasta el 30/11 · scripts/3_serie_agua.js")
+s, v = cruce(serie)
+r, a, b, r2log = ajuste(s, v)
+fig, ax = plt.subplots(figsize=(8.0, 4.7))
+ax.scatter(s, v, s=56, color=AZUL, edgecolor="white", lw=1.1, zorder=3)
+pendiente, ordenada = linear_regression(s, v)
+ss = [min(s), max(s)]
+ax.plot(ss, [pendiente * z + ordenada for z in ss], color=NARANJA, lw=1.8)
+nota = (f"{len(s)} pares   ·   ±10 días\nPearson r = {decimal(r, 3)}   ·   R² lineal = {decimal(r*r, 3)}"
+        f"\nRecta: V = {decimal(pendiente, 3)} × S − {decimal(abs(ordenada), 2)}")
+ax.text(0.035, 0.94, nota, transform=ax.transAxes, va="top", fontsize=9.5, linespacing=1.5)
+ax.set(xlabel="Superficie de agua Sentinel-2 (ha)", ylabel="Volumen publicado (hm³)",
+       xlim=(90, 560), ylim=(0, 170))
+ax.grid(axis="y")
+ax.set_title("Superficie detectada y volumen embalsado", loc="left")
+guardar(fig, "superficie_volumen.png",
+        "Fuentes y fechas: datos/volumen_oficial.csv · Ajuste lineal · scripts/5_validacion.js")
 
-# Superficie frente a volumen oficial (5_validacion.js)
-pares = [r for r in leer_csv("volumen_oficial.csv") if r["ha_agua_s2"]]
-superficie = [float(r["ha_agua_s2"]) for r in pares]
-volumen = [float(r["hm3"]) for r in pares]
-r = pearson(superficie, volumen)
-# Ajuste potencial V = a·S^b, que es una recta en logaritmos
-b, log_a = recta([math.log(s) for s in superficie], [math.log(v) for v in volumen])
-curva_s = [100 + 4.5 * i for i in range(100)]
-
-fig, ax = plt.subplots(figsize=(7.5, 4.6), dpi=200)
-ax.scatter(superficie, volumen, s=55, color=AZUL, edgecolor="white", lw=1.5, zorder=3)
-ax.plot(curva_s, [math.exp(log_a) * s ** b for s in curva_s], color=NARANJA, lw=2)
-ax.text(330, 25, f"Ajuste potencial: V ∝ S$^{{{b:.2f}}}$\nr = {r:.3f} (R² = {r * r:.3f})\nn = {len(pares)} pares",
-        fontsize=9.5, color=TEXTO)
-ax.set_xlim(90, 560)
-ax.set_ylim(0, 170)
-ax.set_xlabel("Superficie de agua Sentinel-2 (ha)")
-ax.set_ylabel("Volumen oficial (hm³)")
-preparar(ax, "Superficie Sentinel-2 frente a volumen oficial · 2018-2026")
-ax.grid(color="#eeeeee")
-guardar(fig, "superficie_volumen.png", "Volumen: Junta de Andalucía y MITECO vía prensa y embalses.net · scripts/5_validacion.js")
-
-# Histogramas de MNDWI y umbrales (2_otsu.js)
-with open(DATOS / "histogramas_mndwi.json", encoding="utf-8") as f:
-    histogramas = json.load(f)
+hist = json.loads((DATOS / "histogramas_mndwi.json").read_text(encoding="utf-8"))
 centros = [-0.99 + 0.02 * i for i in range(100)]
-casos = [("2026-06-06", -0.045, "Embalse alto", 0.03),
-         ("2024-01-08", 0.195, "Embalse en el mínimo", 0.62)]
-
-fig, axs = plt.subplots(1, 2, figsize=(11, 3.9), dpi=200)
-for ax, (fecha, otsu, nombre, x_texto) in zip(axs, casos):
-    ax.bar(centros, histogramas[fecha], width=0.018, color=AZUL)
-    ax.axvline(0, color=TEXTO, lw=1.5, ls="--")
-    ax.axvline(otsu, color=NARANJA, lw=2)
-    ax.text(x_texto, 0.95, f"{nombre}\nBibliografía: 0 (negro)\nOtsu: {otsu:+.3f} (naranja)",
-            transform=ax.transAxes, va="top", fontsize=9,
-            bbox=dict(fc="white", ec="none", alpha=0.9))
-    ax.set_xlim(-1.05, 1.05)
-    ax.set_xlabel("MNDWI = (B3 − B11) / (B3 + B11)")
-    ax.set_ylabel("Píxeles de 20 m")
-    preparar(ax, f"MNDWI · Sentinel-2 L2A · {date.fromisoformat(fecha):%d/%m/%Y}")
-guardar(fig, "histogramas_otsu.png", "Región: extensión máxima JRC + 300 m · scripts/2_otsu.js")
-
-print(f"{len(ha)} fechas · máximo {fechas[i_max]} {ha[i_max]:.1f} ha · mínimo {fechas[i_min]} {ha[i_min]:.1f} ha"
-      f" · r {r:.3f} · b {b:.2f}")
+fig, axs = plt.subplots(1, 2, figsize=(11, 4), sharey=True)
+for ax, dia in zip(axs, (valle, pico)):
+    clave = dia.isoformat()
+    otsu = hist["otsu"][clave]
+    ax.bar(centros, hist[clave], width=0.018, color=AZUL)
+    ax.axvline(0, color=TEXTO, lw=1.7, ls="--", label="Umbral fijo: 0")
+    ax.axvline(otsu, color=NARANJA, lw=2, label=f"Otsu: {decimal(otsu, 3)}")
+    ax.set_title(f"MNDWI   /   {dia:%d/%m/%Y}", loc="left")
+    ax.set(xlabel="MNDWI", xlim=(-1, 1))
+    ax.set_xticks([-1, -0.5, 0, 0.5, 1])
+    ax.xaxis.set_major_formatter(FuncFormatter(lambda x, _: f"{x:g}".replace(".", ",")))
+    ax.legend(loc="upper right", fontsize=8.5, frameon=False)
+    ax.grid(axis="y")
+axs[0].set_ylabel("Número de píxeles a 20 m")
+guardar(fig, "histogramas_otsu.png",
+        "JRC + 300 m · 100 intervalos para el dibujo; Otsu se calcula sobre un histograma adaptativo · scripts/2_otsu.js")
+print("Cuatro gráficos listos.")

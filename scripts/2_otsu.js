@@ -1,10 +1,20 @@
+/*******************************************************************************
+ * APAIT · Proyecto GEE · Grupo F
+ * 02 · UMBRAL DEL MNDWI: BIBLIOGRAFÍA (0) FRENTE A OTSU
+ *
+ * Embalse de La Viñuela (Málaga). Basado en la demo S2_3 (sesion_2c.js).
+ * Genera: histogramas de MNDWI en una fecha de embalse alto y otra de
+ *         embalse bajo, umbral de Otsu, mapa de comparación y hectáreas.
+ ******************************************************************************/
+
+// ===== 0. ZONA DE ESTUDIO Y PARÁMETROS ======================================
 var aoi = ee.Geometry.Rectangle([-4.20, 36.84, -4.12, 36.92]);
-var FECHA_ALTA = '2026-06-06';
-var FECHA_BAJA = '2024-01-08';
+var FECHA_ALTA = '2026-06-06';   // fecha despejada con el embalse alto
+var FECHA_BAJA = '2024-01-08';   // fecha despejada cerca del mínimo
 var ESCALA = 20;
-var UMBRAL_BIBLIO = 0;
+var UMBRAL_BIBLIO = 0;               // MNDWI > 0 = agua (Xu, 2006)
 var UMBRAL_CS = 0.60;
-var BUFFER_M = 300;
+var BUFFER_M = 300;                  // margen alrededor de la zona JRC para el histograma
 
 Map.centerObject(aoi, 13);
 Map.addLayer(ee.Image().paint(aoi, 0, 2), {palette: ['yellow']}, '0. AOI');
@@ -13,7 +23,8 @@ var S2 = ee.ImageCollection('COPERNICUS/S2_SR_HARMONIZED');
 var CS = ee.ImageCollection('GOOGLE/CLOUD_SCORE_PLUS/V1/S2_HARMONIZED');
 var BANDAS = ['B2', 'B3', 'B4', 'B8', 'B11', 'B12'];
 
-// Zona JRC y región del histograma
+// Zona JRC y región del histograma: la zona + un margen de orilla,
+// para que el histograma tenga dos modas comparables (agua / tierra).
 var extMax = ee.Image('JRC/GSW1_4/GlobalSurfaceWater').select('max_extent').clip(aoi);
 var zona = extMax.selfMask().rename('zona');
 var regionHist = zona.reduceToVectors({geometry: aoi, scale: 30, maxPixels: 1e10})
@@ -28,7 +39,7 @@ function imagenDia(fecha) {
     .updateMask(cs.select('cs_cdf').gte(UMBRAL_CS)).clip(aoi);
 }
 
-// Otsu
+// ===== OTSU (igual que en sesion_2c.js) =====================================
 function otsu(histograma) {
   histograma = ee.Dictionary(histograma);
   var cuentas = ee.Array(histograma.get('histogram'));
@@ -54,7 +65,7 @@ function hectareas(mascara) {
     .values().get(0));
 }
 
-// Análisis de cada fecha
+// ===== 1-4. ANÁLISIS PARA CADA FECHA ========================================
 function analizar(fecha, etiqueta) {
   var img = imagenDia(fecha);
   var mndwi = img.normalizedDifference(['B3', 'B11']).rename('MNDWI');
@@ -67,6 +78,10 @@ function analizar(fecha, etiqueta) {
 
   var hist = mndwi.reduceRegion({reducer: ee.Reducer.histogram(255, 0.01),
     geometry: regionHist, scale: ESCALA, maxPixels: 1e10}).get('MNDWI');
+  // Los 100 intervalos fijos son para dibujar; Otsu usa el histograma adaptativo de arriba.
+  var fijo = mndwi.reduceRegion({reducer: ee.Reducer.fixedHistogram(-1, 1, 100),
+    geometry: regionHist, scale: ESCALA, maxPixels: 1e10}).get('MNDWI');
+  print(fecha + ' · 100 frecuencias para histogramas_mndwi.json', ee.Array(fijo).slice(1, 1, 2).project([0]));
   var umbralOtsu = ee.Number(otsu(hist));
   var aguaB = mndwi.gt(UMBRAL_BIBLIO);
   var aguaO = mndwi.gt(umbralOtsu);
@@ -75,9 +90,11 @@ function analizar(fecha, etiqueta) {
     etiqueta + ' · comparación ' + fecha + ' (amarillo: solo 0 · magenta: solo Otsu · azul: ambos)');
   ee.Dictionary({
     otsu: umbralOtsu, ha0: hectareas(aguaB), haOtsu: hectareas(aguaO)
-  }).evaluate(function (d) {
+  }).evaluate(function (d, error) {
+    if (error) { print(etiqueta + ' · Error:', error); return; }
     print(etiqueta + ' ' + fecha + ' · umbral Otsu = ' + d.otsu.toFixed(3) +
-      ' · agua con MNDWI > 0: ' + d.ha0.toFixed(1) + ' ha · agua con Otsu: ' + d.haOtsu.toFixed(1) + ' ha');
+      ' · agua con MNDWI > 0: ' + d.ha0.toFixed(1) + ' ha · agua con Otsu: ' + d.haOtsu.toFixed(1) + ' ha' +
+      ' · diferencia relativa: ' + (100 * (d.haOtsu / d.ha0 - 1)).toFixed(2) + ' %');
   });
 }
 
