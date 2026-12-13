@@ -1,0 +1,14 @@
+# macOS
+.DS_Store
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Ficheros temporales de Office y editores
+~$*
+*.tmp
+.vscode/
+.idea/
